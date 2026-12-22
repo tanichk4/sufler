@@ -25,7 +25,7 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:6px}
 [hidden]{display:none!important}
 #shoot{position:fixed;inset:0;background:#000;color:#fff;z-index:2}
 #cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-#cue{position:absolute;top:env(safe-area-inset-top);left:50%;translate:-50%;width:min(100%,62vh);aspect-ratio:3/2;opacity:.65}
+#cue{position:absolute;top:env(safe-area-inset-top);left:50%;translate:-50%;width:min(100%,62vh);aspect-ratio:2/1;object-fit:cover;object-position:top;opacity:.7}
 #bar{position:absolute;inset:auto 0 0;padding:16px 18px calc(24px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;background:linear-gradient(#0000,#000b)}
 #bar button{background:#000a;color:#fff;font-size:16px;padding:0 14px}
 #close{grid-area:1/1}#rec{grid-area:1/2}#save{grid-area:1/3}
@@ -45,10 +45,10 @@ ol{margin:0;padding-left:1.3em;display:grid;gap:6px}
  <p id="msg" role="status" hidden></p>
  <section id="ready" hidden>
   <video id="clip" playsinline muted controls preload="auto"></video>
-  <button id="pip" class="main">Відкрити віконце</button>
-  <ol class="dim"><li>Натисніть «Відкрити віконце».</li><li>Вийдіть на головний екран і відкрийте Камеру, режим «Відео».</li><li>Перетягніть віконце вгору, до об'єктива, і почніть запис.</li></ol>
-  <p class="dim">Якщо текст зупинився на старті запису, торкніться віконця й натисніть ▶.</p>
-  <button id="here">Знімати прямо тут</button>
+  <button id="here" class="main">Знімати прямо тут</button>
+  <p class="dim">Текст буде вгорі екрана, біля об'єктива. У запис він не потрапляє.</p>
+  <button id="pip">Віконце поверх Камери (проба)</button>
+  <p class="dim">Відкрийте віконце, зайдіть у Камеру й почніть запис. Якщо кнопка ▶ у віконці перекреслена, iPhone його заблокував: знімайте прямо тут.</p>
  </section>
 </main>
 <div id="shoot" hidden>
@@ -64,6 +64,8 @@ const st={src:'',wpm:140,size:80,lead:15};
 try{Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
 const text=()=>st.src.split('\n').map(s=>s.trim()).filter(s=>s&&s[0]!=='#');
 const count=()=>text().join(' ').split(/\s+/).filter(Boolean).length;
+// Safari: 'ambient' не забирає звук у Камери, 'play-and-record' потрібен для мікрофона
+const audio=type=>{try{if(navigator.audioSession)navigator.audioSession.type=type}catch{}};
 const say=t=>{$('msg').textContent=t;$('msg').hidden=!t};
 let clipUrl='',clipLead=0,busy=false;
 
@@ -117,8 +119,8 @@ async function render(onProgress){
     }
     ctx.fillStyle='#ff3b30';ctx.beginPath();ctx.moveTo(14,mark-22);ctx.lineTo(46,mark);ctx.lineTo(14,mark+22);ctx.fill();
     if(t<lead){
-      ctx.fillStyle='#ff3b30';ctx.fillRect(W-190,H-150,190,150);
-      ctx.fillStyle='#fff';ctx.font=font(100);ctx.textAlign='center';ctx.fillText(Math.ceil(lead-t),W-95,H-72);
+      ctx.fillStyle='#ff3b30';ctx.fillRect(W-190,0,190,140);
+      ctx.fillStyle='#fff';ctx.font=font(100);ctx.textAlign='center';ctx.fillText(Math.ceil(lead-t),W-95,74);
       ctx.font=font(st.size);ctx.textAlign='left';
     }
     const f=new VideoFrame(c,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});
@@ -147,7 +149,7 @@ $('make').onclick=async()=>{
 };
 
 $('pip').onclick=async()=>{
-  const v=$('clip');say('');
+  const v=$('clip');say('');audio('ambient');
   try{
     v.currentTime=0;const p=v.play();
     if(v.webkitSupportsPresentationMode?.('picture-in-picture'))v.webkitSetPresentationMode('picture-in-picture');
@@ -162,7 +164,7 @@ const note=t=>$('note').textContent=t;
 // Незбережене відео зникає лише після другого натискання
 const mayLose=()=>{if(!file||warned)return true;warned=true;note('Відео ще не збережене. Натисніть ще раз, щоб видалити його.');return false};
 $('here').onclick=async()=>{
-  $('clip').pause();$('shoot').hidden=false;$('save').hidden=true;$('rec').disabled=true;file=null;note('Вмикаю камеру…');
+  $('clip').pause();audio('play-and-record');$('shoot').hidden=false;$('save').hidden=true;$('rec').disabled=true;file=null;note('Вмикаю камеру…');
   try{
     stream=await navigator.mediaDevices.getUserMedia({
       video:{facingMode:'user',width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},
