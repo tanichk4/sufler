@@ -221,7 +221,7 @@ function paint(ctx,lines,off,left){
 }
 
 // Зйомка камерою прямо на сторінці
-let stream=null,rec=null,file=null,lock=null,warned=false;
+let stream=null,big=false,rec=null,file=null,lock=null,warned=false;
 const note=t=>$('note').textContent=t;
 // Незбережене відео зникає лише після другого натискання
 const mayLose=()=>{if(!file||warned)return true;warned=true;note('Відео ще не збережене. Натисніть ще раз, щоб видалити його.');return false};
@@ -262,11 +262,14 @@ $('here').onclick=async()=>{
   $('shoot').hidden=false;$('rec').disabled=true;file=null;mode('idle');show();note('Вмикаю камеру…');
   try{
     stream=await navigator.mediaDevices.getUserMedia({
-      video:{facingMode:'user',width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},
+      video:{facingMode:'user',width:{ideal:3840},height:{ideal:2160},frameRate:{ideal:30}},
       audio:{echoCancellation:false,noiseSuppression:false}});
     // iOS 27 стискає картинку, якщо вдруге дати камеру тому самому <video> (WebKit 330932), тому щоразу новий
     const cam=$('cam').cloneNode();cam.muted=true;$('cam').replaceWith(cam);
-    cam.srcObject=stream;await cam.play();$('rec').disabled=false;note('');
+    cam.srcObject=stream;await cam.play();$('rec').disabled=false;
+    // Показуємо справжню якість: якщо 4K недоступне, браузер сам дає меншу
+    big=Math.max(cam.videoWidth,cam.videoHeight)>=3840;
+    note(big?'Якість 4K':`Без 4K: ${cam.videoWidth}×${cam.videoHeight}`);
     await awake();
   }catch(e){note('Немає доступу до камери або мікрофона. Дозвольте його в налаштуваннях Safari для цього сайту. ('+e.message+')')}
 };
@@ -275,7 +278,7 @@ $('rec').onclick=()=>{
   if(rec){note('');go();return}
   if(!stream||!mayLose())return;
   const type=['video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)),parts=[];
-  rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:12e6});
+  rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:big?30e6:12e6});
   rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
   rec.onstop=()=>{
     const ext=type.split('/')[1];
